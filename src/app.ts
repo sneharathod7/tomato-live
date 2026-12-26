@@ -71,6 +71,13 @@ export async function buildApp(config: Config): Promise<App> {
   server.setValidatorCompiler(validatorCompiler);
   server.setSerializerCompiler(serializerCompiler);
   registerErrorFormat(server);
+  // Many clients send a JSON content type with no body, for example when accepting an offer.
+  const parseJson = server.getDefaultJsonParser('error', 'ignore');
+  server.removeContentTypeParser('application/json');
+  server.addContentTypeParser<string>('application/json', { parseAs: 'string' }, (req, body, done) => {
+    if (body === '') done(null, undefined);
+    else void parseJson(req, body, done);
+  });
   await server.register(cors, { origin: true, exposedHeaders: ['Idempotent-Replayed', 'RateLimit-Remaining', 'Retry-After'] });
   await server.register(jwt, { secret: config.JWT_SECRET, sign: { expiresIn: '7d' } });
   await server.register(swagger, {

@@ -21,7 +21,6 @@ The API is what gets tested. A frontend is optional.
 - No secrets in the repo or its history.
 - Live link must work in an incognito window, without help, until 31 Jan 2027.
 - Mandatory items score only if they work on the live link.
-- Deadline: dashboard says Sun 27 Dec, 11:59 PM IST; rules page says 26 Dec, 11:59 PM. See Open questions.
 - Repo and live links lock on submission.
 
 ## Architecture the brief expects
@@ -129,23 +128,14 @@ Named in the rules: code structure, what broke and how it was fixed, where AI he
 - [ ] OpenAPI at `/docs`
 - [ ] "What you built, in 3 lines" for the form, 600 characters maximum
 
-## Open questions
+## How the gaps in the brief were settled
 
-These are gaps in the brief, noted by Claude. The brief does not answer them.
+See "Choices the brief left open" in ARCHITECTURE.md.
 
-1. **Deadline:** the two pages disagree by a day.
-2. **`POST /api/orders` body is unspecified**, and the actors hook returns no menu items. Validation must not reject a reasonable test payload; publish the schema in `/docs`.
-3. **Location ping body is unspecified.** `{"lat", "lng"}` matches the `near` object.
-4. **Who moves an order to ACCEPTED?** Either the restaurant after payment, or the webhook itself. Tests could assume either.
-5. **"Replayed webhooks rejected" and "process idempotently" pull apart.** A stale timestamp and a repeated event `id` may need different responses.
-6. **Load exceeds capacity:** 100 riders at capacity 2 hold 200 orders, but the simulator sends 300. Orders without a rider must wait and be retried, never dropped.
-7. **Free hosting that sleeps** would stop the dispatch worker and fail the live link.
-8. The checklist mentions required "tool names", but the brief names no tools. The FAQ mentions free tiers "listed in the brief", but none are listed.
+## Working rules
 
-## Working rules for Claude
-
-- Agree the design with Sneha before writing product code.
-- Explain each module as it is built, in terms she can repeat in the walkthrough.
-- Priority: mandatory items live first, then G1 and G2, then bonus.
-- Deploy early and test against the live URL, not only locally.
-- Log AI use, and what was checked by hand, in the README as work happens.
+- Lock order is always order, then offer, then rider. Never change it.
+- Only `changeStatus` in `src/orders/service.ts` changes an order's status.
+- Nothing that must be correct may depend on Redis.
+- The worker must make no database queries while idle.
+- Any change to dispatch needs `npm test` and a simulator run.

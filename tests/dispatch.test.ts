@@ -39,7 +39,8 @@ describe('offers', () => {
     const [second] = await api.waitForOffers(next!);
     const late = await api.accept(near!, first!.offer_id);
     expect(late).toMatchObject({ status: 409, body: { error: { code: 'OFFER_EXPIRED' } } });
-    expect((await api.accept(next!, second!.offer_id)).status).toBe(200);
+    const emptyJsonBody = { 'content-type': 'application/json' }; // as many HTTP clients send it
+    expect((await api.call('POST', `/api/riders/${next!.id}/offers/${second!.offer_id}/accept`, next!.token, undefined, emptyJsonBody)).status).toBe(200);
     expect((await api.accept(next!, second!.offer_id)).status).toBe(200); // a retry is safe
   });
 

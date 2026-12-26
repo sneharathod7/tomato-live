@@ -1,0 +1,40 @@
+# Render Blueprint: the app plus Redis. Postgres lives on Neon, because Render's free
+# database expires after 30 days.
+services:
+  - type: web
+    name: tomato-live
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 3000
+      - key: DATABASE_URL
+        sync: false # Neon connection string, Singapore region
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: tomato-redis, property: connectionString }
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false # the test secret from the brief
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: ENABLE_EVAL_HOOKS
+        value: "true"
+      - key: ENABLE_MOCK_PAYMENTS
+        value: "true"
+      - key: SEED_DEMO_USERS
+        value: "true"
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: LLM_MODEL
+        value: gemini-3.6-flash
+      - key: LLM_API_KEY
+        sync: false # optional; leave empty for rule-based answers
+  - type: keyvalue
+    name: tomato-redis
+    plan: free
+    region: singapore
+    ipAllowList: [] # private network only
+    maxmemoryPolicy: noeviction # live rider positions must not be evicted
