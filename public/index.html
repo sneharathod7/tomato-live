@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tomato Live: dispatch in real time</title>
+<meta name="description" content="Watch orders find their nearest rider. A live demo of the Tomato Live dispatch API.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='18' r='12' fill='%23D9341F'/><path d='M16 9l-6-4 5 1 1-4 1 4 5-1z' fill='%231F5C3A'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="panel">
+    <h1>Every ready order finds its nearest rider</h1>
+    <p class="lead">Start a dinner rush and watch the dispatcher work. Nothing here is staged: each ping, offer and delivery on the map is a call to the public API. Riders move about 30 times faster than in real life.</p>
+
+    <button id="start" class="start" type="button">Start a dinner rush</button>
+    <p id="message" class="message" role="status"></p>
+
+    <dl class="counts" id="counts" hidden>
+      <div><dt>Waiting for a rider</dt><dd id="waiting">0</dd></div>
+      <div><dt>On the move</dt><dd id="moving">0</dd></div>
+      <div><dt>Delivered</dt><dd id="delivered">0</dd></div>
+      <div><dt>Typical time to a rider</dt><dd id="speed">–</dd></div>
+    </dl>
+
+    <section id="order" class="order" hidden aria-live="polite">
+      <h2>Order <span id="order-number"></span></h2>
+      <p class="eta" id="order-eta"></p>
+      <p id="order-status"></p>
+      <div class="ask">
+        <button type="button" data-question="Where is my order?">Where is my order?</button>
+        <button type="button" data-question="Why is it late?">Why is it late?</button>
+      </div>
+      <p id="answer" class="answer"></p>
+    </section>
+
+    <nav>
+      <a href="/docs">API docs</a>
+      <a href="/ready">Service health</a>
+    </nav>
+  </section>
+
+  <section class="map" aria-label="Live map">
+    <canvas id="map" aria-label="Map of kitchens, riders and orders. Select a tomato to follow that order."></canvas>
+    <ul class="legend" aria-label="Map key">
+      <li><i class="k-order"></i>Order</li>
+      <li><i class="k-wait"></i>Waiting for a rider</li>
+      <li><i class="k-rider"></i>Rider</li>
+      <li><i class="k-kitchen"></i>Kitchen</li>
+    </ul>
+  </section>
+</main>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

@@ -85,11 +85,12 @@ async function askModel(
     { role: 'system', content: `${SYSTEM}\nThe order in question is ${orderId}.` },
     { role: 'user', content: question },
   ];
+  const deadline = AbortSignal.timeout(12_000); // for the whole conversation, not per call
   let usedTool = false;
   for (let turn = 0; turn < 4; turn++) {
-    const message = await chat(ctx.config, messages, TOOL_DEFINITIONS);
+    const message = await chat(ctx.config, messages, TOOL_DEFINITIONS, deadline);
     if (!message.tool_calls?.length) return usedTool ? message.content : null; // no facts, no answer
-    messages.push(message);
+    messages.push(message); // returned untouched, because some models attach signatures they need back
     for (const request of message.tool_calls) {
       // The model chooses which tool to run, never which order: the id is fixed by the server.
       const known = request.function.name in TOOLS;

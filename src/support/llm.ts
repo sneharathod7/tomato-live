@@ -10,12 +10,12 @@ export interface ChatMessage {
 export const llmEnabled = (c: Config) => Boolean(c.LLM_BASE_URL && c.LLM_API_KEY && c.LLM_MODEL);
 
 /** One call to any OpenAI-compatible chat endpoint. */
-export async function chat(config: Config, messages: ChatMessage[], tools: unknown[]): Promise<ChatMessage> {
+export async function chat(config: Config, messages: ChatMessage[], tools: unknown[], signal: AbortSignal): Promise<ChatMessage> {
   const response = await fetch(`${config.LLM_BASE_URL.replace(/\/$/, '')}/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${config.LLM_API_KEY}` },
-    body: JSON.stringify({ model: config.LLM_MODEL, messages, tools, temperature: 0, max_tokens: 400 }),
-    signal: AbortSignal.timeout(8_000),
+    body: JSON.stringify({ model: config.LLM_MODEL, messages, tools, temperature: 0, max_tokens: 1500 }),
+    signal,
   });
   if (!response.ok) throw new Error(`LLM returned ${response.status}`);
   const body = (await response.json()) as { choices?: { message?: ChatMessage }[] };
