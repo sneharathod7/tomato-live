@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../src/app.js';
+import { DispatchWorker } from '../src/dispatch/worker.js';
 import { offsetPoint } from '../src/shared/geo.js';
 import { Api, reset, startApp, until } from './helpers.js';
 
@@ -154,6 +155,38 @@ describe('races', () => {
     }, 25_000).finally(() => { done = true; });
     await Promise.all(riding);
     expect(assigned.size).toBe(60);
+  });
+
+  it('refuses a late accept even before the worker has noticed the timeout', async () => {
+    const { riders: [rider], restaurants: [kitchen], customers: [customer] } =
+      await api.actors({ riders: 1, restaurants: 1, customers: 1, near: HUB });
+    await api.ping(rider!, kitchen!);
+    await api.readyOrder(customer!, kitchen!);
+    const [offer] = await api.waitForOffers(rider!);
+    await app.ctx.db.query(`UPDATE offers SET expires_at = now() - interval '1 ms' WHERE id = $1`, [offer!.offer_id]);
+    expect((await api.accept(rider!, offer!.offer_id)).body.error.code).toBe('OFFER_EXPIRED');
+  });
+
+  it('lets many workers share the queue without clashing', async () => {
+    // Workers are driven by hand here, each taking small batches, to force overlap on the same riders.
+    const quiet = await startApp({ ROLE: 'api', OFFER_TTL_SECONDS: 60 });
+    await app.server.close();
+    try {
+      const own = new Api(quiet);
+      const { riders, restaurants: [kitchen], customers: [customer] } =
+        await own.actors({ riders: 12, restaurants: 1, customers: 1, near: HUB, rider_capacity: 1 });
+      await Promise.all(riders.map((r) => own.ping(r, kitchen!)));
+      await Promise.all(Array.from({ length: 30 }, () => own.readyOrder(customer!, kitchen!)));
+      const workers = Array.from({ length: 6 }, () => new DispatchWorker(quiet.ctx));
+      for (let round = 0; round < 6; round++) await Promise.all(workers.map((w) => w.runOnce(true, 4)));
+      const { rows } = await quiet.ctx.db.query(
+        `SELECT count(*) AS n, count(DISTINCT order_id) AS orders, count(DISTINCT rider_id) AS riders FROM offers WHERE status = 'PENDING'`);
+      expect(rows[0]).toEqual({ n: 12, orders: 12, riders: 12 }); // every rider busy once, 18 orders still waiting
+    } finally {
+      await quiet.server.close();
+      app = await startApp({ OFFER_TTL_SECONDS: 1, RATE_LIMIT_ENABLED: false });
+      api = new Api(app);
+    }
   });
 
   it('is protected by the database even if the application is wrong', async () => {

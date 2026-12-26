@@ -20,6 +20,12 @@ const Env = z.object({
   SEED_DEMO_USERS: flag('false'),
   RATE_LIMIT_ENABLED: flag('true'),
 
+  /**
+   * Header in which a trusted proxy puts the caller's address (cf-connecting-ip on Render).
+   * X-Forwarded-For is not used because callers can add their own entries to it.
+   */
+  CLIENT_IP_HEADER: z.string().default(''),
+
   OFFER_TTL_SECONDS: z.coerce.number().default(30),
   RIDER_OFFLINE_SECONDS: z.coerce.number().default(60),
   /** A rider silent this long before pickup loses the order. */

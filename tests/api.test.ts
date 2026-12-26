@@ -154,7 +154,9 @@ describe('payments', () => {
 describe('rate limiting', () => {
   it('stops repeated login attempts with 429 and Retry-After', async () => {
     const tries = await Promise.all(Array.from({ length: 45 }, () =>
-      api.call('POST', '/api/auth/login', undefined, { email: 'a@b.dev', password: 'x' })));
+      // Made-up tokens and forwarding headers must not buy extra attempts.
+      api.call('POST', '/api/auth/login', undefined, { email: 'a@b.dev', password: 'x' },
+        { authorization: `Bearer a.b.${randomUUID()}`, 'x-forwarded-for': randomUUID() })));
     const limited = tries.filter((t) => t.status === 429);
     expect(limited.length).toBeGreaterThan(0);
     expect(limited[0]!.headers['retry-after']).toBeDefined();

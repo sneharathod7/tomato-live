@@ -111,14 +111,14 @@ export class DispatchWorker {
    * One dispatch run. `kicked` also retries waiting orders that are not due yet.
    * Lock order: jobs and orders with SKIP LOCKED (never waits), then riders by id.
    */
-  async runOnce(kicked: boolean): Promise<Match[]> {
+  async runOnce(kicked: boolean, batchSize = BATCH_SIZE): Promise<Match[]> {
     return withTx(this.ctx.db, async (tx) => {
       const { rows: jobs } = await tx.query<Job>(
         `SELECT order_id, state, attempts, round,
                 extract(epoch FROM clock_timestamp() - created_at)::float8 AS age_seconds
          FROM dispatch_jobs
          WHERE run_at <= clock_timestamp() OR ($1 AND state IN ('WAITING', 'PARKED'))
-         ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED`, [kicked, BATCH_SIZE],
+         ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED`, [kicked, batchSize],
       );
       if (jobs.length === 0) return [];
       const { rows: orders } = await tx.query<OpenOrder>(

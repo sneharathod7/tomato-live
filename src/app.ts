@@ -41,7 +41,6 @@ export async function buildApp(config: Config): Promise<App> {
     },
     logController: new LogController({ disableRequestLogging: config.LOG_LEVEL !== 'debug' }),
     genReqId: () => randomUUID(),
-    trustProxy: true,
     bodyLimit: 100_000,
     forceCloseConnections: true,
   });
