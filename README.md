@@ -22,6 +22,8 @@ The brief's evaluation load, run with `npm run simulate -- --orders 300 --second
 
 Measured with the server, Postgres and Redis on one 2-core Linux machine, so network time is not included. The simulated riders ignore about 5% of offers, and those orders wait out the 30-second timeout before the next rider is asked.
 
+The same load against the live free-tier deployment, over the internet from India: 300 / 300 delivered, 0 double assignments, 0 server errors in 16,161 requests, and a rider in 1.2 s (median) or 3.3 s (p95). API latency was 123 ms (p50) and 493 ms (p95).
+
 ## Run it
 
 Needs Node 22+ and Docker.
@@ -98,7 +100,7 @@ Extras: `GET /api/ops/invariants` (admin) audits every order and rider for broke
 
 | Area | How AI was used | How it was checked |
 |---|---|---|
-| Design and code | Built with Claude (Anthropic), working from the contest brief. Claude proposed the design and wrote the code, tests and docs. I chose the stack and set the direction | Types, 64 automated tests, simulator |
+| Design and code | Built with Claude (Anthropic), working from the contest brief. Claude proposed the design and wrote the code, tests and docs. I chose the stack and set the direction | Types, 65 automated tests, simulator |
 | Race safety | Claude wrote the locking and its tests | Safety checks were removed on purpose to see whether tests failed. Two gaps showed up, late accepts and the slot re-check, and got their own tests |
 | Slow assignment | A test that failed once in dozens of runs led to a review of the timing. It exposed a real bug: an order could wait up to 30 s if the free rider's row was locked for an instant | Reproduced by holding that lock on purpose, fixed, and covered by a test |
 | Rate limiting | Claude's first version could be bypassed with made-up tokens or `X-Forwarded-For` | Found in review, fixed, and covered by a test |

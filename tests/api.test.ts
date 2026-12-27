@@ -89,6 +89,19 @@ describe('orders', () => {
     expect(reused.status).toBe(422);
   });
 
+  it('understands the common ways to write a drop point and a price', async () => {
+    const at = { lat: 12.985, lng: 77.605 };
+    const send = (fields: object, item: object = { price: 150 }) => api.call('POST', '/api/orders', customer.token,
+      { restaurant_id: restaurant.id, items: [{ name: 'Thali', quantity: 2, ...item }], ...fields }, { 'idempotency-key': randomUUID() });
+    for (const fields of [
+      { drop: at }, { drop_location: at }, { destination: { latitude: at.lat, longitude: at.lng } },
+      { delivery: { address: 'MG Road', location: at } }, { address: 'MG Road', location: at }, { drop_lat: at.lat, drop_lng: at.lng },
+    ]) expect((await send(fields)).body).toMatchObject({ drop: at, total: 300 });
+    expect((await send({ drop: at }, { unit_price: 150 })).body.total).toBe(300);
+    expect((await send({ drop: { lat: 999, lng: 0 } })).status).toBe(400);
+    expect((await send({ drop: { lat: 12.9 } })).status).toBe(400);
+  });
+
   it('keeps the menu price, whatever the client sends', async () => {
     const send = (restaurant_id: string, item: object) => api.call('POST', '/api/orders', customer.token,
       { restaurant_id, items: [item], drop: { lat: 12.98, lng: 77.6 } }, { 'idempotency-key': randomUUID() });

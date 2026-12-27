@@ -4,32 +4,42 @@ import { z } from 'zod';
 import { requireRole } from '../auth/guard.js';
 import type { Ctx } from '../context.js';
 import { badRequest } from '../shared/errors.js';
-import { bearer, errorResponses, PointInput } from '../shared/schemas.js';
+import { asObject, bearer, errorResponses, findPoint, PointInput } from '../shared/schemas.js';
 import { loadTrackingView } from '../tracking/view.js';
 import { changeStatus, createOrder, getOrderFor } from './service.js';
 import { STATUSES } from './stateMachine.js';
 import { toOrderJson, type OrderRow } from './types.js';
 
-const obj = (v: unknown) => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : undefined);
+const DROP_FIELDS = [
+  'drop', 'dropoff', 'drop_location', 'dropoff_location', 'dropLocation', 'dropoffLocation', 'delivery_location',
+  'deliveryLocation', 'customer_location', 'destination', 'delivery_address', 'deliveryAddress', 'delivery', 'address', 'location',
+];
 
 /** The brief does not define this body, so common field names are accepted as aliases. */
 const CreateOrder = z.preprocess(
   (v) => {
-    const o = obj(v);
+    const o = asObject(v);
     if (!o) return v;
+    const flat = { lat: o.drop_lat ?? o.dropoff_lat ?? o.delivery_lat, lng: o.drop_lng ?? o.dropoff_lng ?? o.delivery_lng };
     return {
       ...o,
       restaurant_id: o.restaurant_id ?? o.restaurantId,
-      drop: o.drop ?? o.dropoff ?? o.delivery_location ?? o.deliveryLocation ?? o.location
-        ?? [o.delivery_address, o.address, o.delivery].find((a) => obj(a)),
+      drop: DROP_FIELDS.map((field) => findPoint(o[field])).find(Boolean) ?? findPoint(flat) ?? undefined,
     };
   },
   z.object({
     restaurant_id: z.string().min(1).max(100),
     items: z.array(z.preprocess(
       (v) => {
-        const o = obj(v);
-        return o ? { ...o, item_id: o.item_id ?? o.menu_item_id ?? o.itemId ?? o.id, quantity: o.quantity ?? o.qty ?? 1 } : v;
+        const o = asObject(v);
+        if (!o) return v;
+        return {
+          ...o,
+          item_id: o.item_id ?? o.menu_item_id ?? o.menuItemId ?? o.itemId ?? o.sku ?? o.id ?? undefined,
+          name: o.name ?? o.title ?? undefined,
+          quantity: o.quantity ?? o.qty ?? 1,
+          price: o.price ?? o.unit_price ?? o.unitPrice ?? undefined,
+        };
       },
       z.object({
         item_id: z.coerce.string().max(100).optional(),
@@ -44,7 +54,7 @@ const CreateOrder = z.preprocess(
 
 const StatusBody = z.object({
   status: z.string().toUpperCase().pipe(z.enum(STATUSES)),
-  reason: z.string().max(300).optional(),
+  reason: z.string().max(300).nullish(),
 });
 
 export async function orderRoutes(app: FastifyInstance, ctx: Ctx): Promise<void> {
@@ -108,7 +118,7 @@ export async function orderRoutes(app: FastifyInstance, ctx: Ctx): Promise<void>
       response: { ...errorResponses(400, 401, 403, 404, 409) },
     },
   }, async (req, reply) => {
-    const order = await changeStatus(ctx, req.params.id, req.body.status, req.actor, req.body.reason);
+    const order = await changeStatus(ctx, req.params.id, req.body.status, req.actor, req.body.reason ?? undefined);
     return reply.code(200 as never).send(toOrderJson(order) as never);
   });
 }

@@ -3,13 +3,25 @@ import { z } from 'zod';
 export const Lat = z.number().min(-90).max(90);
 export const Lng = z.number().min(-180).max(180);
 
+export const asObject = (v: unknown) =>
+  (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : undefined);
+
+/**
+ * Finds coordinates in an object, under any common spelling and up to two levels down
+ * ({lat, lng}, {latitude, longitude}, {location: {lat, lng}}). Returns undefined if there are none.
+ */
+export function findPoint(v: unknown, depth = 2): { lat: unknown; lng: unknown } | undefined {
+  const o = asObject(v);
+  if (!o) return undefined;
+  const lat = o.lat ?? o.latitude;
+  const lng = o.lng ?? o.lon ?? o.longitude;
+  if (lat !== undefined || lng !== undefined) return { lat, lng };
+  return depth > 0 ? findPoint(o.location ?? o.coordinates ?? o.position, depth - 1) : undefined;
+}
+
 /** Accepts common spellings of coordinates, since the brief does not fix one. */
 export const PointInput = z.preprocess(
-  (v) => {
-    if (typeof v !== 'object' || v === null) return v;
-    const o = v as Record<string, unknown>;
-    return { ...o, lat: o.lat ?? o.latitude, lng: o.lng ?? o.lon ?? o.longitude };
-  },
+  (v) => findPoint(v) ?? v,
   z.object({ lat: Lat, lng: Lng }),
 );
 
