@@ -2,7 +2,7 @@
 
 Order dispatch and live rider tracking for food delivery. When food is ready, the nearest free rider is offered the order within a second. No order ever goes to two riders, no rider is ever overloaded, and customers watch their rider move with a live ETA.
 
-- **Live demo:** _add your URL_. Press "Start a dinner rush" on the home page.
+- **Live demo:** https://YOUR-APP.onrender.com. Press "Start a dinner rush" on the home page.
 - **API docs:** `/docs`
 - **How it works:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -98,8 +98,9 @@ Extras: `GET /api/ops/invariants` (admin) audits every order and rider for broke
 
 | Area | How AI was used | How it was checked |
 |---|---|---|
-| Design and code | Built with Claude (Anthropic), working from the contest brief. Claude proposed the design and wrote the code, tests and docs. I chose the stack and set the direction | Types, 63 automated tests, simulator |
+| Design and code | Built with Claude (Anthropic), working from the contest brief. Claude proposed the design and wrote the code, tests and docs. I chose the stack and set the direction | Types, 64 automated tests, simulator |
 | Race safety | Claude wrote the locking and its tests | Safety checks were removed on purpose to see whether tests failed. Two gaps showed up, late accepts and the slot re-check, and got their own tests |
+| Slow assignment | A test that failed once in dozens of runs led to a review of the timing. It exposed a real bug: an order could wait up to 30 s if the free rider's row was locked for an instant | Reproduced by holding that lock on purpose, fixed, and covered by a test |
 | Rate limiting | Claude's first version could be bypassed with made-up tokens or `X-Forwarded-For` | Found in review, fixed, and covered by a test |
 | Matching | Claude adapted the idea from the FoodMatch paper | Benchmarked against nearest-first instead of assuming it was better |
 | Support answers | A language model may phrase the reply at runtime | Every reply is checked against database facts and discarded if it disagrees |

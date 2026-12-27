@@ -211,7 +211,15 @@ export class DispatchWorker {
     const proposed = matchOrders(waiting, riders, BATCH_TOLERANCE_SECONDS * busiest);
     const reserved = await this.reserveSlots(tx, proposed);
     if (reserved.length > 0) await this.saveOffers(tx, reserved, searching, surge);
-    await this.reschedule(tx, searching, new Set(reserved.map((m) => m.orderId)), waiting, riders);
+
+    const offered = new Set(reserved.map((m) => m.orderId));
+    // A match lost only because the rider's row was busy: a rider is free, so try again at once.
+    const contested = proposed.map((m) => m.orderId).filter((id) => !offered.has(id));
+    if (contested.length > 0) {
+      await tx.query(`UPDATE dispatch_jobs SET state = 'WAITING', run_at = clock_timestamp() WHERE order_id = ANY($1)`, [contested]);
+    }
+    const settled = new Set([...offered, ...contested]);
+    await this.reschedule(tx, searching.filter(({ job }) => !settled.has(job.order_id)), waiting, riders);
     return reserved;
   }
 
@@ -312,10 +320,10 @@ export class DispatchWorker {
 
   /** Orders nobody could take are never dropped: they retry, start a new round, or park. */
   private async reschedule(
-    tx: Tx, searching: { job: Job }[], offered: Set<string>, waiting: WaitingOrder[], riders: Candidate[],
+    tx: Tx, unmatched: { job: Job }[], waiting: WaitingOrder[], riders: Candidate[],
   ) {
     const orderById = new Map(waiting.map((w) => [w.id, w]));
-    const updates = searching.filter(({ job }) => !offered.has(job.order_id)).map(({ job }) => {
+    const updates = unmatched.map(({ job }) => {
       // Nobody left to ask within the radius: begin a new round, which searches wider and may ask again.
       const order = orderById.get(job.order_id)!;
       const exhausted = riders.every((r) =>

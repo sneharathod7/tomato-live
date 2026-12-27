@@ -94,7 +94,7 @@ sequenceDiagram
 | `ASSIGNED` | Check the rider is still alive. Silent for 10 minutes before pickup: reassign |
 | `PARKED` | Never. After 30 minutes without a rider it stops polling and waits to be woken |
 
-Waiting orders are also retried the moment a slot frees up or a rider comes online. An order is never dropped.
+Waiting orders are also retried the moment a slot frees up or a rider comes online. If a rider was free but their row was locked at that instant, the order is due again at once. An order is never dropped.
 
 ### Why two riders can never get one order
 

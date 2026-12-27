@@ -52,7 +52,10 @@ describe('offers', () => {
     await api.readyOrder(customer!, kitchen!);
     const [offer] = await api.waitForOffers(a!);
     await api.call('POST', `/api/riders/${a!.id}/offers/${offer!.offer_id}/decline`, a!.token);
-    await until(async () => (await api.offers(b!)).length, 900);
+    await api.waitForOffers(b!);
+    // It moved because of the decline, not because the first offer ran out.
+    const { rows } = await app.ctx.db.query('SELECT status FROM offers WHERE id = $1', [offer!.offer_id]);
+    expect(rows[0].status).toBe('DECLINED');
   });
 
   it('waits without losing the order when nobody is free, and wakes when a rider appears', async () => {
@@ -98,7 +101,12 @@ describe('batching', () => {
     await Promise.all(riders.map((r, i) => api.ping(r, offsetPoint(kitchen!, 100 + i * 300, 0))));
     const drop = offsetPoint(kitchen!, 0, 2000);
     await Promise.all([api.readyOrder(customer!, kitchen!, drop), api.readyOrder(customer!, kitchen!, offsetPoint(drop, 50, 50))]);
-    await until(async () => (await api.offers(riders[0]!)).length === 2, 900);
+    // Look at each order's first offer, so a slow machine letting one expire cannot blur the result.
+    const first = await until(async () => {
+      const { rows } = await app.ctx.db.query('SELECT DISTINCT ON (order_id) rider_id FROM offers ORDER BY order_id, created_at');
+      return rows.length === 2 && rows;
+    });
+    expect(first.map((o) => o.rider_id)).toEqual([riders[0]!.id, riders[0]!.id]);
   });
 });
 
@@ -183,6 +191,31 @@ describe('races', () => {
       const { rows } = await quiet.ctx.db.query(
         `SELECT count(*) AS n, count(DISTINCT order_id) AS orders, count(DISTINCT rider_id) AS riders FROM offers WHERE status = 'PENDING'`);
       expect(rows[0]).toEqual({ n: 12, orders: 12, riders: 12 }); // every rider busy once, 18 orders still waiting
+    } finally {
+      await quiet.server.close();
+      app = await startApp({ OFFER_TTL_SECONDS: 1, RATE_LIMIT_ENABLED: false });
+      api = new Api(app);
+    }
+  });
+
+  it('retries at once when a free rider was only briefly locked', async () => {
+    const quiet = await startApp({ ROLE: 'api' });
+    await app.server.close();
+    try {
+      const own = new Api(quiet);
+      const { riders: [rider], restaurants: [kitchen], customers: [customer] } =
+        await own.actors({ riders: 1, restaurants: 1, customers: 1, near: HUB });
+      await own.ping(rider!, kitchen!);
+      await own.readyOrder(customer!, kitchen!);
+      await quiet.ctx.db.query('UPDATE dispatch_jobs SET attempts = 5'); // the next ordinary retry would be 30 s away
+      const worker = new DispatchWorker(quiet.ctx);
+      const other = await quiet.ctx.db.connect();
+      await other.query('BEGIN');
+      await other.query('SELECT 1 FROM riders WHERE id = $1 FOR UPDATE', [rider!.id]);
+      expect(await worker.runOnce(true)).toEqual([]);
+      await other.query('ROLLBACK');
+      other.release();
+      expect(await worker.runOnce(false)).toHaveLength(1); // already due, with no wake-up needed
     } finally {
       await quiet.server.close();
       app = await startApp({ OFFER_TTL_SECONDS: 1, RATE_LIMIT_ENABLED: false });

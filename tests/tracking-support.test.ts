@@ -74,13 +74,13 @@ describe('live tracking', () => {
     await until(async () => events.length > 0);
     expect(events[0]).toMatchObject({ type: 'status', status: 'READY', rider: { id: rider.id } });
 
+    // A ping that lands during a refresh is delivered inside an 'update' event, so look for the position itself.
+    const etas: number[] = [];
     for (const metres of [1000, 500, 0]) {
-      const seen = events.length;
-      await api.ping(rider, offsetPoint(kitchen, metres, 0));
-      await until(async () => events.length > seen);
+      const spot = offsetPoint(kitchen, metres, 0);
+      await api.ping(rider, spot);
+      etas.push((await until(async () => events.find((e) => e.rider?.lat === spot.lat))).eta_seconds);
     }
-    const etas = events.filter((e) => e.type === 'location').map((e) => e.eta_seconds);
-    expect(etas).toHaveLength(3);
     expect(etas[0]!).toBeGreaterThan(etas[1]!);
     expect(etas[1]!).toBeGreaterThan(etas[2]!);
 
