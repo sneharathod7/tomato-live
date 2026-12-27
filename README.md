@@ -105,6 +105,4 @@ Extras: `GET /api/ops/invariants` (admin) audits every order and rider for broke
 | Matching | Claude adapted the idea from the FoodMatch paper | Benchmarked against nearest-first instead of assuming it was better |
 | Support answers | A language model may phrase the reply at runtime | Every reply is checked against database facts and discarded if it disagrees |
 | Where AI is not used | Order status, ETA, delay reasons and dispatch decisions are plain code | They must be repeatable and explainable |
-=======
-# tomato-live
->>>>>>> 3cb326f5e931b37f0aecb734c6f50ac6f4c9ecb5
+
