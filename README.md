@@ -1,9 +1,8 @@
-<<<<<<< HEAD
 # Tomato Live
 
 Order dispatch and live rider tracking for food delivery. When food is ready, the nearest free rider is offered the order within a second. No order ever goes to two riders, no rider is ever overloaded, and customers watch their rider move with a live ETA.
 
-- **Live demo:** https://YOUR-APP.onrender.com. Press "Start a dinner rush" on the home page.
+- **Live demo:** https://tomato-live-plji.onrender.com. Press "Start a dinner rush" on the home page.
 - **API docs:** `/docs`
 - **How it works:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
