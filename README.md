@@ -18,9 +18,9 @@ The brief's evaluation load, run with `npm run simulate -- --orders 300 --second
 | Double assignments | 0 | 0 |
 | Riders over capacity | 0 | 0 |
 | Ready to accepted, median | 0.4 s | 0.5 s |
-| API latency, p50 / p95 | 2 / 5 ms | 2 / 116 ms |
+| API latency, p50 / p95 | 1 / 4 ms | 2 / 134 ms |
 
-Measured with the server, Postgres and Redis on one 2-core Linux machine, so network time is not included. The full-CPU run had riders ignore 5% of offers, which pushed its p95 time to accepted to 30 s, the offer timeout. The capped run had none.
+Measured with the server, Postgres and Redis on one 2-core Linux machine, so network time is not included. The simulated riders ignore about 5% of offers, and those orders wait out the 30-second timeout before the next rider is asked.
 
 ## Run it
 
