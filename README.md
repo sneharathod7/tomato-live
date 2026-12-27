@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Tomato Live
 
 Order dispatch and live rider tracking for food delivery. When food is ready, the nearest free rider is offered the order within a second. No order ever goes to two riders, no rider is ever overloaded, and customers watch their rider move with a live ETA.
@@ -105,3 +106,6 @@ Extras: `GET /api/ops/invariants` (admin) audits every order and rider for broke
 | Matching | Claude adapted the idea from the FoodMatch paper | Benchmarked against nearest-first instead of assuming it was better |
 | Support answers | A language model may phrase the reply at runtime | Every reply is checked against database facts and discarded if it disagrees |
 | Where AI is not used | Order status, ETA, delay reasons and dispatch decisions are plain code | They must be repeatable and explainable |
+=======
+# tomato-live
+>>>>>>> 3cb326f5e931b37f0aecb734c6f50ac6f4c9ecb5
